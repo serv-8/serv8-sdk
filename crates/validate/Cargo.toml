@@ -13,3 +13,4 @@ description = "The form-time validation plane - declarative workflows evaluated 
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true

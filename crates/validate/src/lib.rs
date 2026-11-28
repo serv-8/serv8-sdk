@@ -533,3 +533,181 @@ mod tests {
         assert_eq!(workflow.evaluate(&values), workflow.evaluate(&values));
     }
 }
+
+// ---------------------------------------------------------------------------
+// The event envelope
+// ---------------------------------------------------------------------------
+
+/// What a consumer needs from an event to act without calling back.
+///
+/// A consumer reads the type, the environment, the correlation and the
+/// idempotency key from the envelope alone. An event missing any of them forces
+/// the consumer to reconstruct what the envelope should have carried - usually by
+/// asking the producer - which is how two services become one service with two
+/// names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventEnvelope {
+    /// The platform event name, `vertical:service:resource:operation`.
+    pub event_type: String,
+    /// The tenant environment the event belongs to.
+    pub env_id: String,
+    /// The domain payload.
+    pub payload: serde_json::Value,
+    /// The correlation id propagated from the originating request.
+    pub correlation_id: String,
+    /// The producing service identity.
+    pub produced_by: String,
+    /// The producer's idempotency key, so a redelivery is not a second effect.
+    pub idempotency_key: Option<String>,
+}
+
+/// Why an envelope cannot be acted on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EnvelopeProblem {
+    /// The event type is not in the platform's four-segment form.
+    MalformedEventType,
+    /// The event type names another vertical.
+    WrongVertical,
+    /// The environment is absent.
+    MissingEnvironment,
+    /// The correlation id is absent.
+    MissingCorrelation,
+    /// The producer does not name itself.
+    MissingProducer,
+    /// The idempotency key is absent, so a redelivery would be a second effect.
+    MissingIdempotencyKey,
+    /// The payload is not an object, so a consumer has no named field to read.
+    PayloadNotAnObject,
+}
+
+impl EnvelopeProblem {
+    /// A sentence an operator can act on.
+    pub fn message(&self) -> &'static str {
+        match self {
+            Self::MalformedEventType => "the event type is not vertical:service:resource:operation",
+            Self::WrongVertical => "the event names another vertical",
+            Self::MissingEnvironment => "the event names no environment",
+            Self::MissingCorrelation => "the event carries no correlation id",
+            Self::MissingProducer => "the event does not name its producer",
+            Self::MissingIdempotencyKey => {
+                "the event carries no idempotency key, so a redelivery is a second effect"
+            }
+            Self::PayloadNotAnObject => {
+                "the payload is not an object, so a consumer has no field to read"
+            }
+        }
+    }
+}
+
+/// Validate an envelope against what a consumer needs.
+///
+/// Every check is a refusal, and the list is returned in full rather than one at
+/// a time: an event that is missing three things is one bug, not three rounds of
+/// discovery.
+pub fn validate_envelope(envelope: &EventEnvelope, vertical: &str) -> Vec<EnvelopeProblem> {
+    let mut problems = Vec::new();
+
+    let segments: Vec<&str> = envelope.event_type.split(':').collect();
+    if segments.len() != 4 || segments.iter().any(|s| s.is_empty()) {
+        problems.push(EnvelopeProblem::MalformedEventType);
+    } else if segments[0] != vertical {
+        problems.push(EnvelopeProblem::WrongVertical);
+    }
+
+    if envelope.env_id.trim().is_empty() {
+        problems.push(EnvelopeProblem::MissingEnvironment);
+    }
+    if envelope.correlation_id.trim().is_empty() {
+        problems.push(EnvelopeProblem::MissingCorrelation);
+    }
+    if envelope.produced_by.trim().is_empty() {
+        problems.push(EnvelopeProblem::MissingProducer);
+    }
+    if envelope
+        .idempotency_key
+        .as_deref()
+        .map(str::trim)
+        .is_none_or(str::is_empty)
+    {
+        problems.push(EnvelopeProblem::MissingIdempotencyKey);
+    }
+    if !envelope.payload.is_object() {
+        problems.push(EnvelopeProblem::PayloadNotAnObject);
+    }
+
+    problems
+}
+
+#[cfg(test)]
+mod envelope_tests {
+    use super::*;
+
+    fn good() -> EventEnvelope {
+        EventEnvelope {
+            event_type: "serv8:ticket:incident:created".into(),
+            env_id: "0b7c1e8e-0000-4000-8000-000000000001".into(),
+            payload: serde_json::json!({ "ticket_id": "t-1" }),
+            correlation_id: "corr-1".into(),
+            produced_by: "serv8-ticket".into(),
+            idempotency_key: Some("idem-1".into()),
+        }
+    }
+
+    #[test]
+    fn a_well_formed_envelope_passes() {
+        assert!(validate_envelope(&good(), "serv8").is_empty());
+    }
+
+    #[test]
+    fn an_event_naming_another_vertical_is_refused() {
+        // A consumer that trusted the type would act on a bank8 event in a serv8
+        // subscription.
+        let mut envelope = good();
+        envelope.event_type = "bank8:ledger:entry:created".into();
+        assert_eq!(
+            validate_envelope(&envelope, "serv8"),
+            vec![EnvelopeProblem::WrongVertical]
+        );
+    }
+
+    #[test]
+    fn an_envelope_missing_everything_reports_everything() {
+        // One bug, not three rounds of discovery.
+        let envelope = EventEnvelope {
+            event_type: "bad".into(),
+            env_id: String::new(),
+            payload: serde_json::json!([]),
+            correlation_id: String::new(),
+            produced_by: String::new(),
+            idempotency_key: None,
+        };
+        let problems = validate_envelope(&envelope, "serv8");
+        assert_eq!(problems.len(), 6);
+        assert!(problems.contains(&EnvelopeProblem::MalformedEventType));
+        assert!(problems.contains(&EnvelopeProblem::PayloadNotAnObject));
+    }
+
+    #[test]
+    fn an_event_without_an_idempotency_key_is_refused() {
+        // A redelivery must be a repeat, not a second effect. Without the key the
+        // consumer cannot tell the two apart.
+        let mut envelope = good();
+        envelope.idempotency_key = None;
+        assert_eq!(
+            validate_envelope(&envelope, "serv8"),
+            vec![EnvelopeProblem::MissingIdempotencyKey]
+        );
+    }
+
+    #[test]
+    fn a_three_segment_event_type_is_refused() {
+        // The four-segment form is how a consumer subscribes: `resource:operation`
+        // is what makes a subscription precise enough to be safe.
+        let mut envelope = good();
+        envelope.event_type = "serv8:ticket:created".into();
+        assert_eq!(
+            validate_envelope(&envelope, "serv8"),
+            vec![EnvelopeProblem::MalformedEventType]
+        );
+    }
+}
