@@ -117,3 +117,13 @@ mod tests {
         assert_eq!(CORRELATION_ID_HEADER, "x-correlation-id");
     }
 }
+
+/// The form-time validation plane.
+///
+/// A declarative workflow evaluated against a form's current values, with no side
+/// effect. A renderer and a submission path read the same answer, which is the
+/// point: a rule enforced on submit but not shown is a trap, and a rule shown but
+/// not enforced is decoration.
+pub mod validate {
+    pub use serv8_validate::*;
+}

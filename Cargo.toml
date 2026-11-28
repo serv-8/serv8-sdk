@@ -7,6 +7,7 @@
 resolver = "2"
 members = [
     "facade",
+    "crates/validate",
     "crates/agent/contracts",
     "crates/catalog/contracts",
     "crates/ticket/contracts",
@@ -48,3 +49,4 @@ serv8-ops-contracts = { path = "crates/ops/contracts" }
 serv8-supplier-contracts = { path = "crates/supplier/contracts" }
 serv8-csi-contracts = { path = "crates/csi/contracts" }
 serv8-mcp-contracts = { path = "crates/mcp/contracts" }
+serv8-validate = { path = "crates/validate" }

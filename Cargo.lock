@@ -262,6 +262,7 @@ dependencies = [
  "serv8-secops-contracts",
  "serv8-supplier-contracts",
  "serv8-ticket-contracts",
+ "serv8-validate",
  "uuid",
 ]
 
@@ -371,6 +372,13 @@ dependencies = [
  "serde_json",
  "serv8-catalog-contracts",
  "uuid",
+]
+
+[[package]]
+name = "serv8-validate"
+version = "1.0.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
