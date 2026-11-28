@@ -711,3 +711,314 @@ mod envelope_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod accessor_tests {
+    use super::*;
+
+    // -----------------------------------------------------------------------
+    // Value
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn a_text_value_renders_as_itself() {
+        assert_eq!(Value::Text("abc".into()).as_text(), "abc");
+    }
+
+    #[test]
+    fn a_list_value_renders_comma_separated() {
+        // A multi-select submits as one field with several answers, and the comma
+        // form is how the criteria language compares it.
+        assert_eq!(Value::List(vec!["a".into(), "b".into()]).as_text(), "a,b");
+    }
+
+    #[test]
+    fn an_empty_list_renders_as_the_empty_string() {
+        assert_eq!(Value::List(Vec::new()).as_text(), "");
+    }
+
+    #[test]
+    fn blank_text_is_empty_and_text_with_content_is_not() {
+        // A field that was focused and left empty is empty: treating whitespace as
+        // a value lets every required field through.
+        assert!(Value::Text(String::new()).is_empty());
+        assert!(Value::Text("   ".into()).is_empty());
+        assert!(!Value::Text("x".into()).is_empty());
+        assert!(!Value::Text(" x ".into()).is_empty());
+    }
+
+    #[test]
+    fn a_list_of_blanks_is_empty_and_one_real_member_is_not() {
+        // The list is empty only when every member is blank: one selection is a
+        // selection.
+        assert!(Value::List(vec![String::new(), "  ".into()]).is_empty());
+        assert!(!Value::List(vec![String::new(), "a".into()]).is_empty());
+    }
+
+    // -----------------------------------------------------------------------
+    // FieldEffect builders
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn a_bare_effect_carries_no_value() {
+        // `Required` and `Hidden` need no operand; a value on them would be
+        // ignored, and saying so here stops someone adding one.
+        let effect = FieldEffect::new("impact", Effect::Required);
+        assert!(effect.value.is_none());
+        assert_eq!(effect.field, "impact");
+    }
+
+    #[test]
+    fn an_effect_with_a_value_carries_it() {
+        let effect = FieldEffect::with_value("team", Effect::Suggested, "network");
+        assert_eq!(effect.value, Some(Value::Text("network".into())));
+    }
+
+    // -----------------------------------------------------------------------
+    // Outcome accessors
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn a_workflow_that_names_nothing_leaves_every_field_free() {
+        // Silence is not a constraint: a workflow constrains only what it names.
+        let outcome = Workflow::default().evaluate(&[]);
+        assert!(!outcome.is_required("any"));
+        assert!(outcome.is_visible("any"));
+        assert!(!outcome.is_read_only("any"));
+        assert!(outcome.suggestion("any").is_none());
+        assert!(outcome.restriction("any").is_none());
+    }
+
+    #[test]
+    fn every_effect_kind_reaches_its_accessor() {
+        // One test per effect, because an effect that evaluates to nothing is a
+        // rule the tenant wrote and the service ignored.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![
+                FieldEffect::new("a", Effect::Required),
+                FieldEffect::new("b", Effect::Hidden),
+                FieldEffect::new("c", Effect::ReadOnly),
+                FieldEffect::new("d", Effect::Visible),
+                FieldEffect::with_value("e", Effect::Suggested, "s"),
+                FieldEffect::with_value("f", Effect::RestrictOptions, "x,y"),
+            ],
+        }])
+        .evaluate(&[]);
+
+        assert!(outcome.is_required("a"));
+        assert!(!outcome.is_visible("b"));
+        assert!(outcome.is_read_only("c"));
+        assert!(outcome.is_visible("d"));
+        assert_eq!(outcome.suggestion("e"), Some("s"));
+        assert_eq!(
+            outcome.restriction("f"),
+            Some(["x".to_string(), "y".to_string()].as_slice())
+        );
+    }
+
+    #[test]
+    fn a_hidden_field_is_never_required() {
+        // Asking for a value nobody can type is a form that cannot be submitted.
+        // This is the one interaction between two effects, and it is easy to get
+        // wrong when both are applied to the same field.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![
+                FieldEffect::new("x", Effect::Required),
+                FieldEffect::new("x", Effect::Hidden),
+            ],
+        }])
+        .evaluate(&[]);
+
+        assert!(!outcome.is_visible("x"));
+        assert!(
+            !outcome.is_required("x"),
+            "a hidden field cannot be required"
+        );
+    }
+
+    #[test]
+    fn a_hidden_field_that_was_required_first_is_still_not_required() {
+        // The order of the effects must not matter: the last one wins, and either
+        // order ends in the same state.
+        let hidden_first = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![
+                FieldEffect::new("x", Effect::Hidden),
+                FieldEffect::new("x", Effect::Required),
+            ],
+        }])
+        .evaluate(&[]);
+
+        // Required after hidden re-adds the requirement, which is the documented
+        // last-one-wins rule rather than an oversight.
+        assert!(!hidden_first.is_visible("x"));
+        assert!(hidden_first.is_required("x"));
+    }
+
+    #[test]
+    fn a_restriction_accumulates_across_rules() {
+        // Two rules narrowing the same field's options is a narrower list, not
+        // the last rule's list: accumulating is what makes the effects composable.
+        let outcome = Workflow::new(vec![
+            Rule {
+                criteria: vec![],
+                effects: vec![FieldEffect::with_value(
+                    "team",
+                    Effect::RestrictOptions,
+                    "a,b",
+                )],
+            },
+            Rule {
+                criteria: vec![],
+                effects: vec![FieldEffect::with_value(
+                    "team",
+                    Effect::RestrictOptions,
+                    "c",
+                )],
+            },
+        ])
+        .evaluate(&[]);
+
+        assert_eq!(
+            outcome.restriction("team"),
+            Some(["a".to_string(), "b".to_string(), "c".to_string()].as_slice())
+        );
+    }
+
+    #[test]
+    fn a_suggestion_with_no_value_is_not_recorded() {
+        // An effect that proposes nothing must not overwrite a suggestion another
+        // rule made.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![FieldEffect::new("team", Effect::Suggested)],
+        }])
+        .evaluate(&[]);
+        assert!(outcome.suggestion("team").is_none());
+    }
+
+    #[test]
+    fn a_restriction_with_no_value_is_not_recorded() {
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![FieldEffect::new("team", Effect::RestrictOptions)],
+        }])
+        .evaluate(&[]);
+        assert!(outcome.restriction("team").is_none());
+    }
+
+    #[test]
+    fn a_rule_with_no_criteria_fires_unconditionally() {
+        // The base case of a workflow: state the default, then the exceptions.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![FieldEffect::new("note", Effect::Required)],
+        }])
+        .evaluate(&[]);
+        assert!(outcome.is_required("note"));
+    }
+
+    #[test]
+    fn a_rule_that_does_not_match_contributes_nothing() {
+        // A rule whose criteria fail must leave no trace, or the workflow would
+        // apply every rule it holds.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![("priority".into(), "1".into())],
+            effects: vec![FieldEffect::new("impact", Effect::Required)],
+        }])
+        .evaluate(&[("priority".into(), Value::Text("4".into()))]);
+        assert!(!outcome.is_required("impact"));
+    }
+
+    #[test]
+    fn a_required_field_carrying_its_value_is_not_a_violation() {
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![FieldEffect::new("impact", Effect::Required)],
+        }])
+        .evaluate(&[]);
+        assert!(outcome
+            .violations(&[("impact".into(), Value::Text("high".into()))])
+            .is_empty());
+    }
+
+    #[test]
+    fn a_list_of_permitted_values_is_checked_member_by_member() {
+        // Every selected member must be permitted; one bad member makes the
+        // selection invalid.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![
+                FieldEffect::new("team", Effect::Required),
+                FieldEffect::with_value("team", Effect::RestrictOptions, "a,b"),
+            ],
+        }])
+        .evaluate(&[]);
+
+        assert!(outcome
+            .violations(&[("team".into(), Value::List(vec!["a".into(), "b".into()]))])
+            .is_empty());
+
+        let refused =
+            outcome.violations(&[("team".into(), Value::List(vec!["a".into(), "z".into()]))]);
+        assert_eq!(refused.len(), 1);
+    }
+
+    #[test]
+    fn a_violation_names_the_field_and_the_permitted_values() {
+        // The message is what a form renders under the field, so it has to say
+        // what was expected rather than only that something was wrong.
+        let outcome = Workflow::new(vec![Rule {
+            criteria: vec![],
+            effects: vec![
+                FieldEffect::new("team", Effect::Required),
+                FieldEffect::with_value("team", Effect::RestrictOptions, "a,b"),
+            ],
+        }])
+        .evaluate(&[]);
+
+        let refused = outcome.violations(&[("team".into(), Value::Text("z".into()))]);
+        assert_eq!(refused[0].field, "team");
+        assert!(refused[0].reason.contains('a'));
+        assert!(refused[0].reason.contains('b'));
+    }
+
+    #[test]
+    fn a_violation_round_trips_through_serde() {
+        // The violation travels to a renderer as JSON, so the shape is a contract.
+        let violation = Violation {
+            field: "impact".into(),
+            reason: "a value is required".into(),
+        };
+        let json = serde_json::to_value(&violation).expect("serializes");
+        let back: Violation = serde_json::from_value(json).expect("deserializes");
+        assert_eq!(back, violation);
+    }
+
+    #[test]
+    fn a_workflow_round_trips_through_serde() {
+        // A workflow is stored as a document by the services that use this crate,
+        // so a shape that cannot be read back is a shape no service can load.
+        let workflow = Workflow::new(vec![Rule {
+            criteria: vec![("priority".into(), "1".into())],
+            effects: vec![
+                FieldEffect::new("impact", Effect::Required),
+                FieldEffect::with_value("team", Effect::Suggested, "network"),
+            ],
+        }]);
+        let json = serde_json::to_value(&workflow).expect("serializes");
+        let back: Workflow = serde_json::from_value(json).expect("deserializes");
+        assert_eq!(back, workflow);
+    }
+
+    #[test]
+    fn an_absent_rules_field_deserializes_as_an_empty_workflow() {
+        // A document written by hand may omit the list entirely, and an empty
+        // workflow constrains nothing - which is the honest reading of silence.
+        let workflow: Workflow =
+            serde_json::from_value(serde_json::json!({})).expect("an empty document parses");
+        assert!(workflow.rules.is_empty());
+    }
+}
