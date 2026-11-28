@@ -24,7 +24,7 @@ members = [
 [workspace.package]
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/Serv8-dev/serv8-sdk"
+repository = "https://github.com/serv-8/serv8-sdk"
 rust-version = "1.85"
 version = "1.0.0"
 

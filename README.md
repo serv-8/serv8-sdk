@@ -35,7 +35,7 @@ repository's build fast enough to be a meaningful first gate.
 
 ```toml
 [dependencies]
-serv8 = { git = "https://github.com/Serv8-dev/serv8-sdk", tag = "serv8-v1.0.0" }
+serv8 = { git = "https://github.com/serv-8/serv8-sdk", tag = "serv8-v1.0.0" }
 ```
 
 ```rust
