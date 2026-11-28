@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the Serv8:SDK
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "serv8"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Serv8 namespace facade - every serv8 crate imports as serv8::{service}::{kind} (architecture-principles §2.1)."
+
+[dependencies]
+uuid.workspace = true
+serv8-agent-contracts.workspace = true
+serv8-catalog-contracts.workspace = true
+serv8-ticket-contracts.workspace = true
+serv8-problem-contracts.workspace = true
+serv8-cmdb-contracts.workspace = true
+serv8-change-contracts.workspace = true
+serv8-secops-contracts.workspace = true
+serv8-ops-contracts.workspace = true
+serv8-supplier-contracts.workspace = true
+serv8-csi-contracts.workspace = true
+serv8-mcp-contracts.workspace = true

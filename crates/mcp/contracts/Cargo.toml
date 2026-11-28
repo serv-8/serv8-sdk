@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the Serv8:SDK
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "serv8-mcp-contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Serv8:MCP wire contracts - the declared tool registry entry, the exposure rules and the protocol error mapping."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true

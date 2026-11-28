@@ -1,0 +1,17 @@
+# Build artifacts
+/target
+
+# Local environment (never commit secrets/DSNs)
+/.env
+
+# Temporary files (AGENTS.md discipline)
+/.tmp/
+
+# Cargo.lock is COMMITTED - reproducible pins for a library workspace consumed
+# by service repos.
+
+# Editor / OS noise
+.DS_Store
+*.swp
+.idea/
+.vscode/

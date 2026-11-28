@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the Serv8:SDK
+# SPDX-License-Identifier: Apache-2.0
+
+[workspace]
+resolver = "2"
+members = [
+    "facade",
+    "crates/agent/contracts",
+    "crates/catalog/contracts",
+    "crates/ticket/contracts",
+    "crates/problem/contracts",
+    "crates/cmdb/contracts",
+    "crates/change/contracts",
+    "crates/secops/contracts",
+    "crates/ops/contracts",
+    "crates/supplier/contracts",
+    "crates/csi/contracts",
+    "crates/mcp/contracts",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Serv8-dev/serv8-sdk"
+rust-version = "1.85"
+version = "1.0.0"
+
+[workspace.dependencies]
+# Wire types only: the contracts crates stay dependency-light so a consumer
+# can build the vertical's vocabulary without pulling the platform stack.
+# Platform crates arrive through the `sentin8` facade git pin when a service
+# binary needs them (architecture-principles §2.3) - never as local paths.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "v5", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+serv8-agent-contracts = { path = "crates/agent/contracts" }
+serv8-catalog-contracts = { path = "crates/catalog/contracts" }
+serv8-ticket-contracts = { path = "crates/ticket/contracts" }
+serv8-problem-contracts = { path = "crates/problem/contracts" }
+serv8-cmdb-contracts = { path = "crates/cmdb/contracts" }
+serv8-change-contracts = { path = "crates/change/contracts" }
+serv8-secops-contracts = { path = "crates/secops/contracts" }
+serv8-ops-contracts = { path = "crates/ops/contracts" }
+serv8-supplier-contracts = { path = "crates/supplier/contracts" }
+serv8-csi-contracts = { path = "crates/csi/contracts" }
+serv8-mcp-contracts = { path = "crates/mcp/contracts" }

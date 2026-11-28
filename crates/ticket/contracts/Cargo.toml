@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the Serv8:SDK
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "serv8-ticket-contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Serv8:Ticket wire contracts - the ticket, its channelled intake, the three clocks and the major incident."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+serv8-catalog-contracts.workspace = true
