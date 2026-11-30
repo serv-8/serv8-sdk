@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the Serv8:SDK
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "serv8-admin-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The field-level SDUI admin surface every serv8 service serves from `GET /v1/admin/ui/{page}`."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

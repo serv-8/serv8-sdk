@@ -251,6 +251,7 @@ dependencies = [
 name = "serv8"
 version = "1.0.0"
 dependencies = [
+ "serv8-admin-ui",
  "serv8-agent-contracts",
  "serv8-catalog-contracts",
  "serv8-change-contracts",
@@ -264,6 +265,14 @@ dependencies = [
  "serv8-ticket-contracts",
  "serv8-validate",
  "uuid",
+]
+
+[[package]]
+name = "serv8-admin-ui"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

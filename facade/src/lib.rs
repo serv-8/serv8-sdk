@@ -118,6 +118,17 @@ mod tests {
     }
 }
 
+/// The field-level SDUI admin surface.
+///
+/// Every service serves `GET /v1/admin/ui/{page}`; this crate builds the page
+/// definition the renderer reads, and the row envelope its table loads. Declare
+/// a [`admin_ui::Resource`] with the columns an operator needs and the page is
+/// correct by construction - a table with no columns, or a row source the loader
+/// cannot read, is refused at declaration instead of rendering an empty panel.
+pub mod admin_ui {
+    pub use serv8_admin_ui::*;
+}
+
 /// The form-time validation plane.
 ///
 /// A declarative workflow evaluated against a form's current values, with no side

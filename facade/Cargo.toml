@@ -25,3 +25,4 @@ serv8-supplier-contracts.workspace = true
 serv8-csi-contracts.workspace = true
 serv8-mcp-contracts.workspace = true
 serv8-validate.workspace = true
+serv8-admin-ui.workspace = true
