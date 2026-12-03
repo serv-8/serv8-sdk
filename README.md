@@ -1,5 +1,7 @@
 # serv8-sdk - Serv8 Namespace Facade
 
+**Website: [serv.sentin8.dev](https://serv.sentin8.dev/)** - the product pages, the design of record per service, and the security model.
+
 > Audience: maintainers and consumers of the serv8 SDK workspace.
 
 ## 1. Summary
